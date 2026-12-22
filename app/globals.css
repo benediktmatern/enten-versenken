@@ -1,0 +1,762 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: dark;
+  /* Acid is what serves the player: ammunition, buttons, steps reached. Blood is danger: the boss, hyperfocus, no time. */
+  --acid: #ccff00;
+  --blood: #ff1f44;
+  --cyan: #00e5ff;
+  --ink: #f1f7f8;
+  --ink-2: color-mix(in srgb, var(--ink) 72%, transparent);
+  /* Nothing here is round and nothing stands upright. */
+  --slant: -14deg;
+  --line: color-mix(in srgb, var(--ink) 16%, transparent);
+}
+
+@theme inline {
+  --font-sans: var(--font-martian), ui-monospace, monospace;
+  --color-acid: var(--acid);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-line: var(--line);
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+html {
+  background: #0b0d10;
+  -webkit-text-size-adjust: 100%;
+}
+body {
+  font-family: var(--font-sans);
+  font-size: 14px;
+  font-stretch: 87%;
+  line-height: 1.4;
+  word-spacing: -0.2em;
+  color: var(--ink);
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+button:not(:disabled) {
+  cursor: pointer;
+}
+:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+/* The crosshair is a real cursor, so it never lags behind the hand. */
+.aim {
+  cursor:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='56' fill='none'%3E%3Cpath d='M10 19v-9h9M37 10h9v9M46 37v9h-9M19 46h-9v-9M28 3v14M28 39v14M3 28h14M39 28h14' stroke='%23000' stroke-opacity='.55' stroke-width='5'/%3E%3Cpath d='M10 19v-9h9M37 10h9v9M46 37v9h-9M19 46h-9v-9M28 3v14M28 39v14M3 28h14M39 28h14' stroke='%23fff' stroke-width='2.4' /%3E%3Cpath d='M25.5 25.5h5v5h-5z' fill='%23ff1f44' stroke='%23000' stroke-opacity='.55'/%3E%3C/svg%3E") 28 28,
+    crosshair;
+}
+/* Seeing double. The shot goes through the middle. */
+.dazed.aim {
+  cursor:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='72' height='56' fill='none'%3E%3Cg transform='translate(-1 1.5)' stroke='%23fff' stroke-opacity='.62' stroke-width='2.8'%3E%3Cpath d='M10 19v-9h9M37 10h9v9M46 37v9h-9M19 46h-9v-9M28 3v14M28 39v14M3 28h14M39 28h14'/%3E%3C/g%3E%3Cg transform='translate(17 -1.5)' stroke='%23fff' stroke-opacity='.62' stroke-width='2.8'%3E%3Cpath d='M10 19v-9h9M37 10h9v9M46 37v9h-9M19 46h-9v-9M28 3v14M28 39v14M3 28h14M39 28h14'/%3E%3C/g%3E%3C/svg%3E") 36 28,
+    crosshair;
+}
+.dazed :is(.shout, .pop, .readout) {
+  text-shadow:
+    -0.14em 0.03em 0.03em rgb(255 255 255 / 0.4),
+    0.14em -0.03em 0.03em rgb(255 255 255 / 0.4);
+}
+.aim-empty {
+  cursor:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='56' fill='none'%3E%3Cpath d='M10 19v-9h9M37 10h9v9M46 37v9h-9M19 46h-9v-9' stroke='%23000' stroke-opacity='.55' stroke-width='5'/%3E%3Cpath d='M10 19v-9h9M37 10h9v9M46 37v9h-9M19 46h-9v-9' stroke='%23ff1f44' stroke-width='2.4' /%3E%3Cpath d='M21 21l14 14M35 21l-14 14' stroke='%23000' stroke-opacity='.55' stroke-width='5'/%3E%3Cpath d='M21 21l14 14M35 21l-14 14' stroke='%23ff1f44' stroke-width='2.4' /%3E%3C/svg%3E") 28 28,
+    not-allowed;
+}
+
+/*
+ * The look of the game: black slabs that shoot in from the edges, all cut at the same angle, with a hot edge.
+ * The slab is a skewed layer behind the content, so the content itself stays straight.
+ */
+@layer components {
+  .plate {
+    position: relative;
+  }
+}
+.plate {
+  isolation: isolate;
+  color: var(--ink);
+}
+.plate::before,
+.plate::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset-block: 0;
+  transform: skewX(var(--slant));
+}
+.plate::before {
+  inset-inline: var(--off-left, 0px) var(--off-right, 0px);
+  background-color: rgb(3 4 6 / 0.86);
+  -webkit-backdrop-filter: blur(10px) brightness(0.55);
+  backdrop-filter: blur(10px) brightness(0.55);
+  box-shadow:
+    inset 0 0 0 1px rgb(255 255 255 / 0.16),
+    0 0 30px rgb(0 0 0 / 0.45);
+}
+/* The hot edge */
+.plate::after {
+  right: 0;
+  width: 5px;
+  background: var(--edge, var(--acid));
+  box-shadow:
+    0 0 8px var(--edge, var(--acid)),
+    0 0 26px color-mix(in srgb, var(--edge, var(--acid)) 70%, transparent);
+}
+/* Slabs that come out of the side of the screen */
+.from-left {
+  --off-left: -120px;
+  --from: -110%;
+}
+.from-right {
+  --off-right: -120px;
+  --from: 110%;
+}
+.from-right::after {
+  right: auto;
+  left: 0;
+}
+.bare::after {
+  content: none;
+}
+@media (prefers-reduced-transparency: reduce) {
+  .plate::before {
+    background-color: #05070a;
+  }
+}
+.hyper {
+  --edge: var(--blood);
+}
+/* A solid strip with dark lettering */
+.strip {
+  position: relative;
+  isolation: isolate;
+  color: #050800;
+  font-weight: 800;
+  font-style: italic;
+  text-transform: uppercase;
+  text-shadow: none;
+}
+.strip::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--edge, var(--acid));
+  box-shadow: 0 0 24px color-mix(in srgb, var(--edge, var(--acid)) 70%, transparent);
+  transform: skewX(var(--slant));
+}
+.label {
+  font-size: clamp(10px, 0.85vw, 13px);
+  font-weight: 600;
+  font-style: italic;
+  line-height: 1.4;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+}
+.readout {
+  font-weight: 800;
+  font-style: italic;
+  font-stretch: 100%;
+  letter-spacing: -0.04em;
+  text-shadow: 0 0 0.55em rgb(255 255 255 / 0.35);
+}
+.shout {
+  font-weight: 800;
+  font-style: italic;
+  font-stretch: 112.5%;
+  line-height: 1.05;
+  letter-spacing: -0.05em;
+  text-transform: uppercase;
+  text-shadow:
+    -0.035em 0 rgb(255 31 68 / 0.6),
+    0.035em 0 rgb(0 229 255 / 0.6),
+    0 0.04em 0.45em rgb(0 0 0 / 0.75);
+}
+.cool {
+  color: var(--acid);
+  text-shadow:
+    0 0 0.1em color-mix(in srgb, var(--acid) 60%, transparent),
+    0 0 0.6em color-mix(in srgb, var(--acid) 65%, transparent);
+}
+.hot {
+  color: #ff3355;
+  text-shadow:
+    0 0 0.1em color-mix(in srgb, var(--blood) 75%, transparent),
+    0 0 0.65em var(--blood);
+}
+/* One step of a bar */
+.cell {
+  flex: 1;
+  transform: skewX(var(--slant));
+  background: rgb(255 255 255 / 0.13);
+  transition:
+    background-color 0.2s,
+    box-shadow 0.2s;
+}
+.cell.on,
+.lit {
+  background: var(--edge, var(--acid));
+  box-shadow:
+    0 0 5px var(--edge, var(--acid)),
+    0 0 16px color-mix(in srgb, var(--edge, var(--acid)) 60%, transparent);
+}
+.gauge {
+  position: relative;
+  display: block;
+  background: rgb(255 255 255 / 0.13);
+  transform: skewX(var(--slant));
+}
+/* What has just been lost stays white for a moment. */
+.ghost {
+  position: absolute;
+  inset: 0;
+  background: #fff;
+  transform-origin: left;
+  transition: transform 0.5s 0.25s var(--ease-out);
+}
+.lit {
+  position: relative;
+  display: block;
+  height: 100%;
+  transform-origin: left;
+  transition: transform 0.12s linear;
+}
+
+/* A foam dart: orange cup, white shaft */
+.shell {
+  width: 8px;
+  height: 30px;
+  border-top: 6px solid var(--acid);
+  background: #eafcff;
+  box-shadow: 0 0 9px color-mix(in srgb, var(--acid) 70%, transparent);
+  transform: skewX(var(--slant));
+  transition:
+    opacity 0.25s,
+    box-shadow 0.25s,
+    transform 0.4s var(--ease-out);
+}
+.shell.spent {
+  opacity: 0.2;
+  box-shadow: none;
+  transform: skewX(var(--slant)) scaleY(0.5);
+}
+.loading .shell {
+  opacity: 1;
+  transform: skewX(var(--slant));
+  transition-delay: calc(var(--i) * 55ms);
+}
+
+.pop {
+  translate: -50% -50%;
+  text-align: center;
+  line-height: 1.1;
+  font-weight: 800;
+  font-style: italic;
+  color: var(--acid);
+  text-shadow:
+    0 0 0.12em rgb(0 0 0 / 0.9),
+    0 0 0.7em color-mix(in srgb, var(--acid) 70%, transparent);
+  animation: pop 1s var(--ease-out) both;
+}
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: translateY(-10px) scale(0.7);
+  }
+  18% {
+    opacity: 1;
+    transform: translateY(-34px);
+  }
+  70% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-62px);
+  }
+}
+.pop.bad {
+  color: #ff3355;
+  text-shadow:
+    0 0 0.12em rgb(0 0 0 / 0.9),
+    0 0 0.7em var(--blood);
+}
+/* A dart has landed */
+.hitmark {
+  position: absolute;
+  inset: -40px auto auto -40px;
+  width: 80px;
+  stroke: #fff;
+  stroke-width: 4;
+  filter: drop-shadow(0 0 1px #000) drop-shadow(0 0 4px rgb(0 0 0 / 0.6));
+  opacity: 0;
+  animation: hitmark 0.24s var(--ease-out);
+}
+.hitmark.prime {
+  stroke: var(--acid);
+  stroke-width: 6.5;
+  animation-duration: 0.36s;
+}
+.hitmark.dent {
+  stroke: var(--cyan);
+  stroke-dasharray: 5 4;
+}
+.hitmark.wrong {
+  stroke: var(--blood);
+  stroke-width: 9;
+  animation-duration: 0.55s;
+}
+@keyframes hitmark {
+  from {
+    opacity: 1;
+    transform: scale(1.5) rotate(9deg);
+  }
+  45% {
+    opacity: 1;
+    transform: scale(0.82);
+  }
+  to {
+    opacity: 0;
+    transform: scale(0.95);
+  }
+}
+/* Something the boss hurled has hit the player. */
+.wound {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: var(--blood);
+  opacity: 0;
+  animation: wound 0.8s linear;
+}
+@keyframes wound {
+  from {
+    opacity: 0.8;
+  }
+  12% {
+    opacity: 0.25;
+  }
+  18% {
+    opacity: 0.55;
+  }
+}
+.hint {
+  animation: hint 4.2s var(--ease-out) both;
+}
+@keyframes hint {
+  from,
+  to {
+    visibility: hidden;
+    transform: translateX(110%);
+  }
+  9%,
+  92% {
+    visibility: visible;
+    transform: none;
+  }
+}
+/* In hyperfocus the lettering comes apart like the picture does. */
+.hyper :is(.shout, .pop, .score) {
+  text-shadow:
+    -0.045em 0 rgb(255 0 60 / 0.6),
+    0.045em 0 rgb(0 210 255 / 0.6);
+}
+/* A streak, called out */
+.banner {
+  animation: banner 1.3s var(--ease-out) both;
+}
+@keyframes banner {
+  from {
+    opacity: 0;
+    filter: blur(12px);
+    transform: translateX(-60vw) skewX(-30deg);
+  }
+  16% {
+    opacity: 1;
+    filter: blur(0);
+    transform: translateX(1.2vw) skewX(9deg);
+  }
+  24%,
+  74% {
+    opacity: 1;
+    transform: none;
+  }
+  to {
+    opacity: 0;
+    filter: blur(8px);
+    transform: translateX(60vw) skewX(-30deg);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  /* A new multiplier jumps out. */
+  .bump {
+    animation: bump 0.45s var(--ease-out);
+  }
+  .alarm {
+    animation: alarm 0.7s steps(2, jump-none) infinite;
+  }
+}
+@keyframes bump {
+  from {
+    transform: scale(1.9);
+    filter: brightness(2);
+  }
+}
+@keyframes alarm {
+  to {
+    opacity: 0.45;
+  }
+}
+/* Pause and result: a slab right across the screen */
+.band {
+  position: relative;
+  isolation: isolate;
+  animation: band 0.42s cubic-bezier(0.2, 0.9, 0.2, 1);
+}
+.band::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0 -20px;
+  background: rgb(4 6 9 / 0.88);
+  border-block: 5px solid var(--acid);
+  box-shadow:
+    0 0 26px color-mix(in srgb, var(--acid) 60%, transparent),
+    0 0 0 100vmax rgb(4 6 9 / 0.45);
+  transform: skewY(-3deg);
+}
+@keyframes band {
+  from {
+    opacity: 0;
+    transform: translateX(-40vw) scaleY(0.4);
+  }
+}
+
+/*
+ * The opening. Every part starts at its own moment, --at. Skipping, or coming back from a round, shrinks these moments,
+ * so whatever is under way jumps ahead.
+ */
+.welcome {
+  --tempo: 1;
+  text-shadow: 0 0 0.5em rgb(0 0 0 / 0.8);
+}
+.welcome.swift {
+  --tempo: 0.12;
+}
+.welcome :is(.fade, .shove, .drop, .slam, .ignite) {
+  animation-delay: calc(var(--at) * var(--tempo));
+}
+.curtain {
+  position: absolute;
+  inset-inline: 0;
+  background: #05070a;
+  transform: skewY(-6deg);
+  transform-origin: 50% var(--hinge);
+}
+.open .curtain {
+  transform: translateY(var(--way)) skewY(-6deg);
+  transition: transform 1.3s cubic-bezier(0.8, 0, 0.15, 1) 0.18s;
+}
+/* The bar of the loader flashes across the whole cut. */
+.slit {
+  position: absolute;
+  inset-inline: -5vw;
+  top: var(--horizon);
+  height: 2px;
+  margin-top: -1px;
+  background: #fff;
+  box-shadow:
+    0 0 12px 2px var(--blood),
+    0 0 60px 10px var(--blood);
+  opacity: 0;
+}
+.open .slit {
+  animation: slit 1s var(--ease-out);
+}
+@keyframes slit {
+  from {
+    opacity: 1;
+    transform: skewY(-6deg) scaleX(0.25);
+  }
+  35% {
+    opacity: 1;
+    transform: skewY(-6deg);
+  }
+  to {
+    transform: skewY(-6deg);
+  }
+}
+.loader {
+  transform: translateY(-5px) skewY(-6deg);
+}
+.open .loader {
+  opacity: 0;
+  transition: opacity 0.18s;
+}
+.slam {
+  display: inline-block;
+}
+.slam {
+  animation: slam 0.46s cubic-bezier(0.3, 0, 0.2, 1) both;
+}
+@keyframes slam {
+  from {
+    opacity: 0;
+    filter: blur(0.1em);
+    transform: translateY(-0.9em) scale(3.6) rotate(var(--lean));
+  }
+  55% {
+    opacity: 1;
+    filter: blur(0);
+    transform: translateY(0.07em) scale(0.9, 0.82);
+  }
+  78% {
+    transform: translateY(-0.03em) scale(1.03);
+  }
+}
+/* White only, on a dark haze that keeps it apart from the boss behind it */
+.title {
+  text-shadow:
+    0 0.03em 0.06em rgb(0 0 0 / 0.55),
+    0 0.05em 0.5em rgb(0 0 0 / 0.75);
+}
+/* Lettering that lib/tear.ts pulls apart. Between two faults its colours are only slightly out of place. */
+.torn {
+  position: relative;
+  display: inline-block;
+  white-space: pre;
+}
+.fade {
+  animation: fade 0.6s var(--ease-out) both;
+}
+@keyframes fade {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+/* Slabs shoot in from their side. */
+.shove {
+  animation: shove 0.45s cubic-bezier(0.2, 0.9, 0.2, 1) both;
+}
+@keyframes shove {
+  from {
+    transform: translateX(var(--from, -110vw));
+  }
+}
+.drop {
+  animation: drop 0.6s cubic-bezier(0.3, 0, 0.2, 1) both;
+}
+@keyframes drop {
+  from {
+    opacity: 0;
+    transform: scale(2.6);
+    filter: blur(8px);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(0.92);
+    filter: blur(0) brightness(1.9);
+  }
+}
+/* Lies along the lower edge of a slab */
+.foot {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: end;
+  transform: skewX(var(--slant));
+}
+.ignite {
+  flex: 1;
+  background: var(--edge, var(--acid));
+  box-shadow:
+    0 0 5px var(--acid),
+    0 0 16px color-mix(in srgb, var(--acid) 75%, transparent);
+  animation: ignite 0.5s var(--ease-out) both;
+}
+@keyframes ignite {
+  from {
+    background: rgb(255 255 255 / 0.13);
+    box-shadow: none;
+  }
+  40% {
+    background: #fff;
+    box-shadow: 0 0 26px 4px #fff;
+  }
+}
+/* Buttons are slabs, too. */
+.trigger {
+  position: relative;
+  isolation: isolate;
+  padding: 1em 1.6em;
+  color: #050800;
+  font-size: 15px;
+  font-weight: 800;
+  font-style: italic;
+  font-stretch: 100%;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  text-transform: uppercase;
+  text-shadow: none;
+}
+.trigger::before,
+.trigger::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  transform: skewX(var(--slant));
+}
+.trigger::before {
+  background: var(--acid);
+  box-shadow: 0 0 22px color-mix(in srgb, var(--acid) 65%, transparent);
+  transition:
+    background-color 0.12s,
+    box-shadow 0.12s;
+}
+.trigger::after {
+  content: none;
+}
+.trigger.quiet {
+  color: var(--ink);
+}
+.trigger.quiet::before {
+  background: rgb(255 255 255 / 0.07);
+  box-shadow: inset 0 0 0 2px rgb(255 255 255 / 0.45);
+}
+.trigger:disabled {
+  pointer-events: none;
+}
+@media (hover: hover) {
+  .trigger:hover {
+    color: #050800;
+  }
+  .trigger:hover::before,
+  .trigger.quiet:hover::before {
+    background: #fff;
+    box-shadow:
+      -6px 0 0 rgb(255 31 68 / 0.55),
+      6px 0 0 rgb(0 229 255 / 0.55),
+      0 0 34px rgb(255 255 255 / 0.5);
+  }
+}
+.trigger.launch {
+  padding: 1em 1.7em;
+  font-size: clamp(19px, 1.85vw, 27px);
+}
+.launch::before {
+  box-shadow:
+    0 0 20px var(--acid),
+    0 0 80px color-mix(in srgb, var(--acid) 65%, transparent);
+}
+/* A frame snaps outwards, again and again. */
+.launch::after {
+  content: "";
+  border: 3px solid var(--acid);
+  pointer-events: none;
+  animation: recoil 1.3s cubic-bezier(0.1, 0.8, 0.3, 1) infinite;
+}
+@keyframes recoil {
+  to {
+    opacity: 0;
+    transform: skewX(var(--slant)) scale(1.1, 1.34);
+  }
+}
+/* Marks on both sides close in on the button. */
+.mark {
+  width: 9px;
+  height: 34px;
+  background: var(--acid);
+  box-shadow: 0 0 14px var(--acid);
+  transform: skewX(var(--slant));
+  animation: mark 1.3s steps(1) calc(var(--i) * 0.13s) infinite;
+}
+@keyframes mark {
+  from {
+    opacity: 1;
+  }
+  40% {
+    opacity: 0.22;
+  }
+}
+.press {
+  transition:
+    transform 0.25s var(--ease-out),
+    background-color 0.2s,
+    filter 0.2s;
+}
+.press:active:not(:disabled) {
+  transform: scale(0.96);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .band,
+  .slit,
+  .mark,
+  .welcome :is(.fade, .shove, .drop, .slam, .ignite),
+  .launch::after {
+    animation: none !important;
+  }
+  .launch::after {
+    opacity: 0;
+  }
+  .open .curtain {
+    opacity: 0;
+    transform: none;
+    transition: opacity 0.4s;
+  }
+  @keyframes banner {
+    from,
+    80% {
+      opacity: 1;
+    }
+    to {
+      opacity: 0;
+    }
+  }
+  @keyframes pop {
+    from,
+    80% {
+      opacity: 1;
+      transform: translateY(-34px);
+    }
+    to {
+      opacity: 0;
+      transform: translateY(-34px);
+    }
+  }
+  .hitmark,
+  .wound {
+    animation-name: show;
+  }
+  .hint {
+    animation-name: hold;
+  }
+  @keyframes hold {
+    to {
+      visibility: hidden;
+    }
+  }
+  @keyframes show {
+    from,
+    80% {
+      opacity: 0.45;
+      visibility: visible;
+    }
+    to {
+      opacity: 0;
+      visibility: hidden;
+    }
+  }
+  .press,
+  .ghost,
+  .shell {
+    transition: none;
+  }
+}
