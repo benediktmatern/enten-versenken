@@ -180,11 +180,17 @@ export function createOcean(canvas: HTMLCanvasElement, tell: Events) {
   const samples = Math.min(4, gl.getExtension("EXT_color_buffer_float") ? ((gl.getInternalformatParameter(gl.RENDERBUFFER, gl.RGBA16F, gl.SAMPLES) as Int32Array | null)?.[0] ?? 0) : 0);
   const smoothed = samples ? { buffer: gl.createRenderbuffer()!, target: gl.createFramebuffer()! } : null;
   const near = gl.createRenderbuffer()!; // Depth, so waves and ducks can cover each other
-  const load = () => {
-    for (const { t, target } of soft ? [...film, ...tape, soft] : film) {
+  let worn: Film[] = []; // Replaced by the last resize
+  /** Only after a frame without them: Chrome on Macs draws nothing but black once textures are deleted before new ones take their place. */
+  const discard = () => {
+    for (const { t, target } of worn) {
       gl.deleteTexture(t);
       gl.deleteFramebuffer(target);
     }
+    worn = [];
+  };
+  const load = () => {
+    if (soft) worn.push(...film, ...tape, soft);
     const make = (i: number, format: number = gl.RGBA16F): Film => {
       const w = Math.max(1, canvas.width >> i);
       const h = Math.max(1, canvas.height >> i);
@@ -1025,6 +1031,7 @@ export function createOcean(canvas: HTMLCanvasElement, tell: Events) {
         tape = [tape[0], tape[2], tape[1]];
       }
       rolling = failing;
+      discard();
     },
   };
 }
