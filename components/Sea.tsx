@@ -71,16 +71,16 @@ export function Sea({ ocean: handle }: { ocean: RefObject<Ocean | null> }) {
         return;
       }
       seen = phase();
-      if (real) tick(ocean, real);
-      draw(Math.min(real, 0.05) * pace(), real);
-      shown += real;
-      // Trade sharpness for smoothness on slower devices.
+      // Trade sharpness for smoothness on slower devices. Before drawing, because a resize empties the canvas.
       if (shown > 3 && real) slow = Math.max(0, slow + (real > 0.022 ? 1 : -0.4));
       if (slow > 30 && quality > 0.5) {
         quality *= 0.8;
         slow = 0;
         ocean.resize(fit() * quality);
       }
+      if (real) tick(ocean, real);
+      draw(Math.min(real, 0.05) * pace(), real);
+      shown += real;
     };
     const move = (e: PointerEvent) => ocean.point(e.clientX / innerWidth, e.clientY / innerHeight);
     const leave = () => ocean.leave();
